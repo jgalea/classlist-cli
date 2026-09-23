@@ -18,13 +18,13 @@ This is an unofficial tool, not made by or connected to Classlist.
 
 ## What you need
 
-A Mac or a Linux computer. macOS already has everything required, so there is nothing to install first. Windows is not tested.
+A Mac, Linux or Windows computer with Python 3.9 or newer. Macs and most Linux systems already have it. On Windows you install it first, which the steps below cover.
 
 You also need a Classlist account you already log into, with the email and password you normally use. If your school uses a different system, this will not help.
 
 ## Installing it
 
-Open the Terminal app. On a Mac, press Command and Space together, type Terminal, and press Enter. A window with a text prompt appears. Copy each block below, paste it in, and press Enter.
+On a Mac or Linux, open the Terminal app. On a Mac, press Command and Space together, type Terminal, and press Enter. A window with a text prompt appears. Copy each block below, paste it in, and press Enter.
 
 First, download the tool:
 
@@ -41,7 +41,24 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
 source ~/.zshrc
 ```
 
-That second step is only needed once, ever.
+That second step is only needed once, ever. On Linux, if your shell is bash, use `~/.bashrc` instead of `~/.zshrc`.
+
+On Windows, open PowerShell from the Start menu and install Python first if you don't have it:
+
+```
+winget install Python.Python.3.12
+```
+
+Then open a new PowerShell window and paste:
+
+```
+mkdir "$HOME\bin" -Force
+curl.exe -fsSL https://raw.githubusercontent.com/jgalea/classlist-cli/main/classlist -o "$HOME\bin\classlist.py"
+Set-Content "$HOME\bin\classlist.cmd" '@py "%USERPROFILE%\bin\classlist.py" %*'
+[Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path", "User") + ";$HOME\bin", "User")
+```
+
+Open one more new PowerShell window so it picks up the PATH change, and `classlist` works from there on. The Windows steps haven't been tested on a real Windows machine yet; if something breaks, open an issue.
 
 ## Signing in
 
@@ -150,7 +167,7 @@ Recent notifications, school announcements, and the list of classes with their i
 
 ## Where your information is kept
 
-Everything lives in a folder called `.config/classlist` inside your home folder, readable only by you.
+Everything lives in a folder called `.config/classlist` inside your home folder. On a Mac or Linux it is readable only by you. On Windows it sits in your user folder, covered by the normal Windows account permissions.
 
 Your password is not stored. What is stored is the session token Classlist hands back when you sign in, which is what keeps you logged in.
 
@@ -164,9 +181,9 @@ classlist logout
 
 ## When something does not work
 
-If you see `command not found: classlist`, the second install step did not take. Close the Terminal window, open a new one, and try again.
+If you see `command not found: classlist` (or "not recognized" on Windows), the PATH step did not take. Close the Terminal or PowerShell window, open a new one, and try again.
 
-If it says it cannot ask for your password, you are not running it in a Terminal window. Run `classlist login` directly rather than from a script.
+If it says it cannot ask for your password, you are not running it in a Terminal or PowerShell window. Run `classlist login` directly rather than from a script.
 
 If a command fails with a number like 401 or 403, your session has expired in a way the tool could not fix. Run `classlist login` again.
 
