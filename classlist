@@ -18,6 +18,7 @@ import textwrap
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 API = "https://api.classlist.com/_ah/api/"
@@ -553,6 +554,39 @@ def stream(cutoff, group=None, cap=300):
     return [p for p in posts if (epoch(p.get("postedOn")) or 0) >= cutoff]
 
 
+def listings(cutoff, cap=200):
+    """Marketplace listings posted since cutoff, newest first.
+
+    The list call has no date or seller, so every listing is fetched on its own.
+    Its order is only roughly newest first, with the odd older listing among
+    new ones, so paging stops after a page with nothing inside the window.
+    """
+    cursor, found, seen = "none", [], 0
+    with ThreadPoolExecutor(8) as pool:
+        while seen < cap:
+            page = api(f"marketplace/v1/{sid()}/list/SEE_ALL/{cursor}/false")
+            batch = page.get("items") or []
+            if not batch:
+                break
+            seen += len(batch)
+            full = pool.map(lambda x: api(f"marketplace/v1/get/{x['id']}"), batch)
+            fresh = [d for d in full if (epoch(d.get("postedAt")) or 0) >= cutoff]
+            found.extend(fresh)
+            cursor = page.get("cursor")
+            if not fresh or not cursor:
+                break
+    return sorted(found, key=lambda d: epoch(d.get("postedAt")) or 0, reverse=True)
+
+
+def seller(listing):
+    return safe((listing.get("createdByName") or "").split(" ")[0])
+
+
+def price(listing):
+    """The server sends the price ready to print; a wanted ad has none."""
+    return safe(listing.get("price")) or safe(listing.get("type")).replace("_", " ").lower()
+
+
 # Classlist tells you about your own posts and about posts you merely follow.
 YOURS = ("_OWNER", "REACTION", "THANK", "LIKE")
 FOLLOWED = ("NEW_COMMENT",)
@@ -589,9 +623,11 @@ def cmd_digest(args):
     notices = [a for a in api(f"announcement/v1/parent/{sid()}/list").get("items", [])
                if (epoch(a.get("sentOn")) or 0) >= cutoff]
 
+    market = listings(cutoff)
+
     digest = {"since": ts(cutoff), "posts": posts, "on_your_posts": notes,
               "on_posts_you_follow": followed, "events": events,
-              "messages": threads, "announcements": notices}
+              "messages": threads, "announcements": notices, "listings": market}
 
     def render(_):
         window = "the last day" if args.days == 1 else f"the last {args.days:g} days"
@@ -653,7 +689,14 @@ def cmd_digest(args):
                               f"{link('post', post['id'])}")
             print()
 
-        if not any((posts, notes, followed, events, threads, notices)):
+        if market:
+            print(f"Marketplace ({len(market)})")
+            for item in market:
+                print(f"  {ts(item.get('postedAt'))}  {safe(item.get('title'))}  "
+                      f"{price(item)}  - {seller(item)}")
+            print()
+
+        if not any((posts, notes, followed, events, threads, notices, market)):
             print("Nothing new.")
     out(args, digest, render)
 
@@ -669,6 +712,20 @@ def cmd_events(args):
             print(f"  {link('event', e['eventId'])}")
         print(f"\n{len(es)} {'past' if args.past else 'upcoming'} events")
     out(args, events, render)
+
+
+def cmd_listings(args):
+    items = listings(time.time() - args.days * 86400)
+    def render(ls):
+        for item in ls:
+            sold = "  (sold)" if item.get("sold") else ""
+            print(f"[{ts(item.get('postedAt'))}] {safe(item.get('title'))}  "
+                  f"{price(item)}{sold}  - {seller(item)}")
+            if item.get("description"):
+                print(f"  {clean(item.get('description'), 160)}")
+            print(f"  {link('listings', item['id'])}\n")
+        print(f"{len(ls)} listings in the last {args.days:g} days")
+    out(args, items, render)
 
 
 def cmd_messages(args):
@@ -830,6 +887,10 @@ def main():
     s = sub.add_parser("events", help="school events", parents=[common])
     s.add_argument("--past", action="store_true")
     s.set_defaults(fn=cmd_events)
+
+    s = sub.add_parser("listings", help="marketplace listings", parents=[common])
+    s.add_argument("--days", type=float, default=3, help="how far back (default 3)")
+    s.set_defaults(fn=cmd_listings)
 
     sub.add_parser("messages", help="your conversations", parents=[common]).set_defaults(fn=cmd_messages)
 

@@ -118,6 +118,13 @@ classlist thread 5559876543210987
 Your conversations, then one conversation in full. Thread ids come from `classlist messages`.
 
 ```
+classlist listings
+classlist listings --days 30
+```
+
+What is for sale, wanted or given away in the school Marketplace: the title, the price, who listed it and a line of the description. Defaults to the last three days.
+
+```
 classlist post "Anyone know when the book fair starts?" --group 5551234567890123
 ```
 
@@ -153,7 +160,7 @@ classlist digest --days 7
 classlist digest --group 5551234567890123
 ```
 
-One summary of everything that happened: school announcements, comments on your own posts, comments on posts you follow, new messages, events coming up with a reminder of the ones you have not answered, and the posts themselves grouped by group. Defaults to the last day and the next week of events. This is the one to run if you only run one.
+One summary of everything that happened: school announcements, comments on your own posts, comments on posts you follow, new messages, events coming up with a reminder of the ones you have not answered, new Marketplace listings, and the posts themselves grouped by group. Defaults to the last day and the next week of events. This is the one to run if you only run one.
 
 ```
 classlist notifications
