@@ -248,6 +248,14 @@ def ts(value):
         return safe(value)[:32]
 
 
+def wall(value):
+    """Event times are the school's wall clock with a Z on the end, so they
+    print as stored. Converting them would shift every event by the offset."""
+    if isinstance(value, str) and "T" in value:
+        return safe(value[:16].replace("T", " "))
+    return ts(value)
+
+
 def num(value):
     """Counts come back as strings, and "0" is truthy in Python."""
     try:
@@ -674,7 +682,7 @@ def cmd_digest(args):
             for e in events:
                 answer = safe(e.get("answer"))
                 replied = answer in ANSWERED
-                print(f"  {ts(e.get('startDate'))}  {safe(e.get('title'))}  "
+                print(f"  {wall(e.get('startDate'))}  {safe(e.get('title'))}  "
                       f"[{answer.lower() if replied else 'no reply yet'}]")
                 if not replied:
                     print(f"    classlist rsvp {e['eventId']} going")
@@ -714,7 +722,7 @@ def cmd_events(args):
         for e in es:
             rsvp = safe(e.get("answer")) or ("booked" if e.get("currentUserBooked")
                                              else "no reply")
-            print(f"[{ts(e.get('startDate'))}] {safe(e.get('title'))}  ({rsvp})")
+            print(f"[{wall(e.get('startDate'))}] {safe(e.get('title'))}  ({rsvp})")
             print(f"  {link('event', e['eventId'])}")
         print(f"\n{len(es)} {'past' if args.past else 'upcoming'} events")
     out(args, events, render)
