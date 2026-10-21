@@ -537,8 +537,13 @@ def cmd_reply(args):
 
 
 def stream(cutoff, group=None, cap=300):
-    """Walk the activity stream back to cutoff. A page holds only a few posts."""
-    cursor, posts = "none", []
+    """Walk the activity stream back to cutoff. A page holds only a few posts.
+
+    The stream is ordered by latest activity, not by posting date, so an old
+    post with a new comment sits above a new one. Paging stops after three
+    pages in a row with nothing inside the window.
+    """
+    cursor, posts, stale = "none", [], 0
     while len(posts) < cap:
         path = (f"group/v1/get/{sid()}/{group}/posts/{cursor}" if group
                 else f"post/v1/activity/{sid()}/list/{cursor}")
@@ -547,9 +552,10 @@ def stream(cutoff, group=None, cap=300):
         if not batch:
             break
         posts.extend(batch)
-        oldest = epoch(batch[-1].get("postedOn"))
+        fresh = any((epoch(p.get("postedOn")) or 0) >= cutoff for p in batch)
+        stale = 0 if fresh else stale + 1
         cursor = payload.get("cursor")
-        if not cursor or (oldest is not None and oldest < cutoff):
+        if not cursor or stale >= 3:
             break
     return [p for p in posts if (epoch(p.get("postedOn")) or 0) >= cutoff]
 
