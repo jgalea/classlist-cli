@@ -223,6 +223,53 @@ def api(path, body=None, method=None):
         return request(path, sign_in(), body, method)
 
 
+def photo_bytes(path):
+    """Upright JPEG no wider or taller than 1200px, as the web app sends.
+
+    Phone photos are often stored sideways with an EXIF rotation tag that the
+    listing page ignores, so the rotation is applied to the pixels here.
+    Without Pillow the file goes up unchanged."""
+    try:
+        from io import BytesIO
+        from PIL import Image, ImageOps
+    except ImportError:
+        with open(path, "rb") as f:
+            return f.read()
+    img = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
+    img.thumbnail((1200, 1200))
+    buf = BytesIO()
+    img.save(buf, "JPEG", quality=90)
+    return buf.getvalue()
+
+
+def upload_photo(path):
+    """POST a photo to Classlist's file store and return its id."""
+    sess = session()
+    boundary = secrets.token_hex(16)
+    data = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"fileName\"; "
+            f"filename=\"listing-photo.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n").encode()
+    data += photo_bytes(path) + f"\r\n--{boundary}--\r\n".encode()
+    headers = {"Content-Type": f"multipart/form-data; boundary={boundary}",
+               "Origin": "https://app.classlist.com", "User-Agent": UA,
+               "ClasslistToken": sess["token"], "ClasslistCfg": json.dumps({"type": "ATTACHMENT"}),
+               "p": "web-parent", "v": "no_version", "n": "false",
+               "u": sess["user_id"], "s": sess["school_id"]}
+    req = urllib.request.Request(API.replace("/_ah/api/", "/gcs"), data=data,
+                                 headers=headers, method="POST")
+    try:
+        with OPENER.open(req, timeout=90) as r:
+            raw = r.read().decode().strip()
+    except urllib.error.HTTPError as e:
+        raise ApiError(e.code, e.read().decode())
+    try:
+        raw = json.loads(raw)
+    except ValueError:
+        pass
+    if not isinstance(raw, str) or not raw:
+        sys.exit(f"Photo upload returned no id: {raw!r}")
+    return raw
+
+
 def sid():
     return session()["school_id"]
 
@@ -728,6 +775,42 @@ def cmd_events(args):
     out(args, events, render)
 
 
+def cmd_sell(args):
+    if len(args.photo) > 20:
+        sys.exit("Classlist takes at most 20 photos.")
+    for path in args.photo:
+        if not os.path.isfile(path):
+            sys.exit(f"No such photo: {path}")
+    if len(args.title) < 3 or len(args.title) > 65:
+        sys.exit("The title must be 3 to 65 characters.")
+    body = sys.stdin.read() if args.description == "-" else args.description
+    body = body.strip()
+    if len(body) < 4 or len(body) > 800:
+        sys.exit("The description must be 4 to 800 characters.")
+    if args.free:
+        kind, shown = "FREE", "free"
+    else:
+        if args.price is not None:
+            args.price = round(args.price, 2)
+        if args.price is None or not 1 <= args.price <= 99999.99:
+            sys.exit("Give a --price from 1 to 99999.99, or --free.")
+        kind, shown = "FOR_SALE", f"{args.price:.2f} {args.currency}"
+    confirm(f"Listing on the {session()['school_name']} Marketplace as {session()['name']}",
+            f"{args.title}  ({shown}, {args.category.lower()})\n\n{body}\n\n"
+            f"Photos: {', '.join(os.path.basename(p) for p in args.photo) or 'none'}",
+            args.yes)
+    photos = [upload_photo(p) for p in args.photo]
+    payload = {"title": args.title, "description": body, "photos": photos,
+               "type": kind, "category": args.category, "charitable": False}
+    if kind == "FOR_SALE":
+        payload.update(price=args.price, currency=args.currency)
+    d = api(f"marketplace/v1/{sid()}/create", body=payload)
+    if d.get("id"):
+        print(f"Listed: {link('listings', d['id'])}")
+    else:
+        print(json.dumps(d, indent=2)[:500])
+
+
 def cmd_listings(args):
     items = listings(time.time() - args.days * 86400)
     def render(ls):
@@ -905,6 +988,21 @@ def main():
     s = sub.add_parser("listings", help="marketplace listings", parents=[common])
     s.add_argument("--days", type=float, default=3, help="how far back (default 3)")
     s.set_defaults(fn=cmd_listings)
+
+    s = sub.add_parser("sell", help="list an item on the Marketplace", parents=[common])
+    s.add_argument("title")
+    s.add_argument("description", help="the description, or - to read it from stdin")
+    kind = s.add_mutually_exclusive_group(required=True)
+    kind.add_argument("--price", type=float)
+    kind.add_argument("--free", action="store_true", help="offer it for free")
+    s.add_argument("--currency", default="EUR")
+    s.add_argument("--category", default="OTHER", type=str.upper,
+                   choices=["BABY_TODDLER", "BIKES", "BOOKS", "CLOTHES", "HOME_GARDEN",
+                            "MUSICAL_INSTRUMENTS", "SPORTS_EQUIPMENT", "TECHNOLOGY",
+                            "UNIFORM", "OTHER"])
+    s.add_argument("--photo", action="append", default=[], help="repeat for up to 20 photos")
+    s.add_argument("--yes", action="store_true", help="skip the confirmation")
+    s.set_defaults(fn=cmd_sell)
 
     sub.add_parser("messages", help="your conversations", parents=[common]).set_defaults(fn=cmd_messages)
 

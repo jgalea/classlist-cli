@@ -12,7 +12,7 @@
 
 Classlist is the app a lot of schools use for parent-to-parent messaging, class lists and events. It works fine, but everything lives inside the app, which means scrolling to find the thing you half remember reading. This tool puts the same information in a terminal window, where you can search it, read a whole class group at once, or check what is coming up without opening anything.
 
-It reads, and it can write: post to a group, comment on a post, reply to an event invitation, and send a private message. Every one of those shows you what is about to be sent and waits for you to confirm.
+It reads, and it can write: post to a group, list something on the Marketplace, comment on a post, reply to an event invitation, and send a private message. Every one of those shows you what is about to be sent and waits for you to confirm.
 
 This is an unofficial tool, not made by or connected to Classlist.
 
@@ -123,6 +123,13 @@ classlist listings --days 30
 ```
 
 What is for sale, wanted or given away in the school Marketplace: the title, the price, who listed it and a line of the description. Defaults to the last three days.
+
+```
+classlist sell "Kids' bike, 16 inch" "Outgrown, works well" --price 40 --category BIKES --photo bike.jpg --photo side.jpg
+classlist sell "Board games" "Box of six, all complete" --free
+```
+
+Lists an item on the school Marketplace with up to 20 photos. Photos are turned upright and resized the way the web app does it (needs Pillow; without it they go up as they are). Categories match the app: `BABY_TODDLER`, `BIKES`, `BOOKS`, `CLOTHES`, `HOME_GARDEN`, `MUSICAL_INSTRUMENTS`, `SPORTS_EQUIPMENT`, `TECHNOLOGY`, `UNIFORM`, `OTHER` (the default).
 
 ```
 classlist post "Anyone know when the book fair starts?" --group 5551234567890123
