@@ -172,10 +172,11 @@ One summary of everything that happened: school announcements, comments on your 
 ```
 classlist notifications
 classlist announcements
+classlist announcement 5551234567890123
 classlist classes
 ```
 
-Recent notifications, school announcements, and the list of classes with their ids.
+Recent notifications, school announcements, one announcement in full by its id, and the list of classes with their ids.
 
 `classlist posts`, `classlist notifications` and `classlist announcements` take `-n 5` to show fewer items. Any command takes `--json`, on either side of the command name, to print the raw data for a spreadsheet or another program.
 
@@ -205,7 +206,7 @@ If a command fails with a number like 401 or 403, your session has expired in a 
 
 It cannot attach a photo or a file to anything it sends, create an event, or buy an event ticket.
 
-Two things Classlist's own servers refuse for a parent account, so they are not offered: the full text of a school announcement, and searching the directory on the server. The announcement list still shows the subject, who sent it and when, and `classlist contacts` searches the copy on your own computer instead.
+Classlist's servers refuse a directory search from a parent account, so `classlist contacts` searches the copy on your own computer instead.
 
 The verification-code step is built from the app's own sign-in flow, but the account it was developed against was never asked for a code, so that path has not been tested against a live prompt.
 

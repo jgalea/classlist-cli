@@ -353,6 +353,23 @@ def clean(text, width=100):
     return textwrap.shorten(" ".join(flat.split()), width=width, placeholder="...")
 
 
+def plain(text):
+    """An HTML body as readable paragraphs, each link kept as its address."""
+    if not text:
+        return ""
+    def anchor(m):
+        label = re.sub(r"<[^>]+>", "", m.group(2)).strip()
+        url = html.unescape(m.group(1))
+        return url if not label or label == url else f"{label} ({url})"
+    flat = re.sub(r"""<a\b[^>]*?href=["']([^"']+)["'][^>]*>(.*?)</a>""", anchor,
+                  str(text), flags=re.I | re.S)
+    flat = re.sub(r"<li\b[^>]*>", "\n- ", flat, flags=re.I)
+    flat = re.sub(r"<br\s*/?>|</(p|div|h\d|tr|ul|ol)>", "\n", flat, flags=re.I)
+    flat = safe(html.unescape(re.sub(r"<[^>]+>", "", flat))).replace("\xa0", " ")
+    lines = [" ".join(line.split()) for line in flat.splitlines()]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+
+
 def link(kind, ident):
     return f"{APP}/{kind}/{ident}"
 
@@ -886,6 +903,18 @@ def cmd_announcements(args):
     out(args, data, render)
 
 
+def cmd_announcement(args):
+    # The web app opens an announcement as a post with the same id.
+    data = api(f"post/v1/get/{args.id}").get("payload", {}).get("post", {})
+    def render(p):
+        who = safe(p.get("postedBy") or p.get("postedByFirstName"))
+        print(f"{who}, {ts(p.get('postedOn'))}\n")
+        print(plain(p.get("body")))
+        if num(p.get("attachmentCount")):
+            print(f"\n{num(p['attachmentCount'])} attachments: {link('post', args.id)}")
+    out(args, data, render)
+
+
 def cmd_pupils(args):
     data = api(f"parent/v1/{sid()}/list/pupils")
     def render(d):
@@ -1017,6 +1046,10 @@ def main():
     s = sub.add_parser("announcements", help="school announcements", parents=[common])
     s.add_argument("-n", "--limit", type=int, default=20)
     s.set_defaults(fn=cmd_announcements)
+
+    s = sub.add_parser("announcement", help="one announcement in full", parents=[common])
+    s.add_argument("id", help="announcement id, from 'classlist announcements'")
+    s.set_defaults(fn=cmd_announcement)
 
     sub.add_parser("pupils", help="your children on file", parents=[common]).set_defaults(fn=cmd_pupils)
 
