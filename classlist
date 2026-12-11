@@ -29,7 +29,8 @@ SESSION = os.path.join(CONFIG, "session.json")
 DIRECTORY = os.path.join(CONFIG, "directory.json")
 DEVICE_FILE = os.path.join(CONFIG, "device")
 OP_ITEM = os.environ.get("CLASSLIST_OP_ITEM")  # e.g. op://Private/Classlist
-UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"
+UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/131 Safari/537.36")
 DIRECTORY_TTL = 900
 
 
